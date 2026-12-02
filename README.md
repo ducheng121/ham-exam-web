@@ -1,133 +1,175 @@
-# 业余无线电执照考试模拟
+# 业余无线电执照考试练习与模拟考试
 
-[![Node 22+](https://img.shields.io/badge/Node-%E2%89%A522.0-339933?logo=node.js)](https://nodejs.org)
-[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
-[![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev)
+本项目基于 [AlliotTech/ham-exam-web](https://github.com/AlliotTech/ham-exam-web) 优化，支持 A/B/C 三类题库，保留原项目的模拟考试、题库、AI 解析、报名照片处理和 PWA 等功能，重点改进日常练习体验。
 
-基于最新2025年题库的业余无线电执照考试模拟应用，支持A/B/C三类考试，提供完整的模拟考试、智能化练习、**AI 生成的答案解析与助记**、关键词搜索、报名照片处理等功能，采用Next.js 16 + React 19技术栈，支持PWA离线使用，数据本地存储确保隐私安全。
+## 新增及优化内容
 
-在线demo： [业余无线电考试](https://ham-exam.iots.vip/)  
+- **错题本**：答错自动收录，支持集中练习和手动移除；重做答对后仍保留，掌握后再自行移除。
+- **收藏夹**：随时收藏或取消收藏题目，支持单独练习；已收藏的星标显示为金色。
+- **练习模式**：选择答案并提交后，立即显示对错、正确答案、解析和助记；进入前可选顺序或随机题序，选项保持原题顺序。
+- **进度保存**：保存题序、当前位置和作答结果，支持继续上次练习；A/B/C 类及练习、错题本、收藏夹分别保存进度。
+- **背题模式**：保留原项目直接查看答案与解析的练习方式。
+- **快捷键**：按 Enter 提交答案，按 ↓ 进入下一题。
+- **练习界面优化**：增加答题进度条，按已提交题数推进；提交按钮位于右侧，题目导航按钮位于解析上方。
+- **A 类解析修订**：逐题初审 683 道解析，修订其中 39 题，并保留修改依据与待核实清单。
+- **依赖安全更新**：升级 Next.js 等依赖，修复已确认且可兼容处理的漏洞。
 
-## 功能特色
+模拟考试保留原有的抽题、计时、交卷和成绩统计功能。
 
-### 核心功能
-- **📝 模拟考试**：A/B/C 三类考试，支持真实规则抽题、计时交卷和成绩统计
-- **🎯 练习模式**：顺序/随机练习，进度保存，AI 生成的答案解析与记忆助记（全库 1375 题）
-- **🔍 智能搜索**：题号和关键词搜索（练习模式）
-- **📱 照片处理**：报名照片尺寸调整工具
+## 本地安装与运行
 
-### 用户体验
-- **⌨️ 键盘快捷键**：方向键切换题目，数字键选择选项
-- **📋 答题卡**：快速导航，题目标记，进度跟踪
-- **📱 移动优先**：响应式设计，PWA 支持，可离线使用
-- **💾 本地存储**：隐私保护，所有数据保存在本地
+首次使用需要安装依赖并构建一次；以后打开网站，只需启动服务。
 
-## 快速开始
+### 首次安装
 
-### 环境要求
-- Node.js 22 或 24（推荐使用 `.tool-versions` 中的 Node.js 24）
-- pnpm 11 或 npm；分别维护 `pnpm-lock.yaml` 和 `package-lock.json`
-
-### 安装与运行
+先安装 [Node.js](https://nodejs.org/) 22 或 24，npm 随 Node.js 一同安装。使用 Git 下载本仓库，然后在项目目录运行：
 
 ```bash
-# 安装依赖
-pnpm install --frozen-lockfile
-
-# 本地开发
-pnpm dev
-
-# 静态检查（Next.js 16 的 build 不再自动运行 ESLint）
-pnpm lint
-pnpm exec tsc --noEmit
-
-# 生产构建
-pnpm build
-
-# 启动生产服务
-pnpm start
+git clone https://github.com/ducheng121/ham-exam-web.git
+cd ham-exam-web
+npm ci
+npm run build
+npm run start -- --hostname 127.0.0.1 --port 3000
 ```
 
-访问 `http://localhost:3000` 开始使用。
+打开 [http://localhost:3000](http://localhost:3000) 即可使用。保持终端窗口打开，按 Ctrl+C 停止服务。
 
-使用 npm 时，以 `npm ci` 安装，并将上面的 `pnpm` 脚本命令替换为 `npm run`；类型检查使用 `npx tsc --noEmit`。
+`npm run build` 会自动生成题库、合并解析修订并生成 PWA 图标，不需要再单独运行题库脚本。首次安装和构建需要联网下载依赖、题库资源及字体。题库来源中的图片可能包含 Windows 路径链接；若构建失败或图片不显示，请按下方“题库下载或图片问题”处理。
 
-### 依赖升级说明
+### 以后启动
 
-- Next.js 16.4.6、React 19.3.0、Tailwind CSS 4.3.3，开发使用 Turbopack。
-- 生产构建显式使用 `next build --webpack`，以生成 next-pwa 的 service worker；PWA 缓存配置使用插件内置类型和 `workboxOptions`。
-- ESLint 使用最新兼容的 9.39.5（上游已停止支持），因 Next.js 所依赖的 React、import 和 JSX a11y 插件尚未声明支持 ESLint 10。TypeScript 使用 6.0.3，因 TypeScript ESLint 尚不支持 TypeScript 7。Node 类型定义跟随 Node.js 24。
-- Radix 固定为已超过 pnpm 默认 24 小时发布冷静期的最新稳定版本；2026-10-05 发布的新版本未绕过该保护安装。
-- npm 和 pnpm 均将 next-pwa 固定的 Workbox 依赖升级至 7.4.1，移除旧序列化依赖的安全风险。`pnpm-workspace.yaml` 仅允许所需的 `unrs-resolver` 原生安装脚本。
-- 2026-12-02 安全更新：Next.js 与 eslint-config-next 升至 16.4.6，同步修复兼容范围内的间接依赖，并将 serialize-javascript 固定到 7.1.4。npm 审计仍报告 5 项中危告警，均经 Workbox 构建链中的 glob/minimatch 传播；上游 Workbox 仍要求 glob 11，未强制替换为不兼容的大版本。生产运行依赖的审计结果请以 `npm audit --omit=dev` 为准。
-
-### 数据集构建
-
-项目首次运行需要构建题库数据：
+进入已经安装并构建完成的项目目录，只运行：
 
 ```bash
-# 单独构建数据集
-node ./scripts/build-dataset.mjs
+npm run start -- --hostname 127.0.0.1 --port 3000
 ```
 
-数据来源支持本地文件或远程仓库，详见脚本注释。
+然后打开 [http://localhost:3000](http://localhost:3000)。不需要每次重新安装依赖或构建题库。更新代码或解析后，需要重新构建并重启服务。
 
-## 本 Fork 的练习功能
+### 题库下载或图片问题
 
-- 首页“开始练习”：先选择顺序或随机题序再进入，也可继续上次练习；选项保留原题顺序，提交前隐藏答案与解析。
-- 练习、错题本和收藏夹答题页支持 Enter 提交、↓ 下一题；输入框、题序菜单和弹窗保留原键盘操作。
-- 练习页显示答题进度条，按已提交题数推进，跳题不计入完成。
-- 提交后显示判分、正确答案、已有 AI 解析和助记，多选必须全部选对；可返回上一题查看作答结果。
-- 按题库版本和 A/B/C 类分别保存当前题、选项顺序、草稿与提交结果，通过“继续上次练习”恢复。
-- 错题自动加入错题本，答对不会自动移除；可手动移除。收藏按钮可添加或取消收藏。
-- 错题本、收藏夹使用逐题答题流程，并按版本、A/B/C 类、入口分别保存进度；集合增减时保留未变题目的作答。
-- 原练习页面保留为“背题模式”，模拟考试保持原行为。
-- 选项与解析均沿用原题字母编号，随机模式只调整题目顺序。
-- 数据保存在当前浏览器本地，同一访问地址下恢复；切换题序或重新开始会确认后覆盖本轮进度。
+<details>
+<summary>展开：使用本地题库数据构建（macOS / Linux / PowerShell）</summary>
 
-验证核心答题及存档逻辑：`node --experimental-strip-types --test tests/learning-session.test.mjs`。
+在项目目录下载包含原始 CSV、配图和 AI 解析的数据副本：
 
-## A 类解析修订
+```bash
+git clone https://github.com/AlliotTech/crac-amateur-radio-exam-questions-2025-csv.git .local/dataset
+```
 
-已逐条初审 683 道 A 类解析，并对查明的问题做有限修订。修改前后、理由、依据及未解决的疑点见 [检查清单](docs/reviews/a-explanation-review.html)。这不代表所有原解析都已通过专业认证。
+上游 `images/` 中部分文件是指向作者 Windows 路径的链接。以下命令会在本地数据副本中，用 `images_2/` 内对应的真实图片替换这些失效链接或路径文本；已经是正常图片的文件不会替换：
 
-修订源文件为 `data/a-explanation-corrections.json`，构建时仅应用于 A 类；题干、选项、标准答案及 B/C/full 数据不变。原题干或上游解析变化时，构建会要求重新复核，避免旧修订覆盖新内容。测试：`node --test tests/explanation-corrections.test.mjs`。
+```bash
+node -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(".local/dataset");
+const imageDir = path.join(root, "images");
+for (const name of fs.readdirSync(imageDir)) {
+  const file = path.join(imageDir, name);
+  const stat = fs.lstatSync(file);
+  let target;
+  if (stat.isSymbolicLink()) target = fs.readlinkSync(file);
+  else if (stat.isFile() && stat.size < 512) target = fs.readFileSync(file, "utf8");
+  if (!target || !target.includes("images_2/")) continue;
+  const source = path.join(root, "images_2", path.basename(target.trim()));
+  if (!fs.existsSync(source)) throw new Error("找不到原图：" + source);
+  fs.unlinkSync(file);
+  fs.copyFileSync(source, file);
+}
+'
+```
 
-## 页面路由
+指定本地数据目录后构建。macOS / Linux：
 
-- `/` - 首页，选择题库和模式
-- `/practice?bank=A|B|C` - 逐题提交练习模式
-- `/memorize?bank=A|B|C` - 原背题模式
-- `/exam?bank=A|B|C` - 模拟考试
-- `/photo-processor` - 照片处理工具
+```bash
+DATASET_DIR="$PWD/.local/dataset" npm run build
+```
 
-## 快捷键
+PowerShell：
 
-- `← / →` - 上一题 / 下一题
-- `1-9` - 选择对应选项（单选题）
-- `Enter` - 打开搜索（练习模式）
+```powershell
+$env:DATASET_DIR = "$PWD/.local/dataset"
+npm run build
+```
 
-## 技术栈
+构建成功后，按前面的“以后启动”命令运行。此方式避免构建时逐个下载题库文件；依赖安装及构建字体仍可能需要联网。
 
-- **Frontend**: Next.js 16, React 19, TypeScript 6
-- **UI**: Tailwind CSS, Radix UI, Lucide Icons
-- **State**: Zustand
-- **PWA**: @ducanh2912/next-pwa
-- **Build**: Turbopack（开发）/ Webpack（生产，生成 PWA）
+</details>
 
-## 隐私与数据
+## 使用说明
 
-- 所有数据存储在浏览器本地 (`localStorage`)
-- 不收集或上传任何个人数据
-- 支持 PWA，可离线使用
+首页选择题库版本和 A/B/C 类，再选择练习、错题本、收藏夹、背题或模拟考试。
 
-## 常见问题
+练习时先选答案，再提交查看结果。多选题需要全部选对；未作答直接跳题不计入完成进度。已有存档时，可以选择“继续上次练习”；开始新练习、切换题序或重新开始，会确认后覆盖当前入口的本轮进度。
 
-- **题库为空或404？** 请先运行 `node ./scripts/build-dataset.mjs` 构建数据集
-- **图片不显示？** 确认已正确构建数据集，图片文件应在 `public/questions/images/`
-- **搜索无效？** 搜索功能仅在练习模式的顺序模式下可用
+### 快捷键
 
-## 致谢
-- **题库数据**: [TimXiedada/crac-amateur-radio-exam-questions-2025-csv](https://github.com/TimXiedada/crac-amateur-radio-exam-questions-2025-csv)
+| 页面 | 按键 | 用途 |
+| --- | --- | --- |
+| 练习、错题本、收藏夹 | Enter | 提交已选择的答案 |
+| 练习、错题本、收藏夹 | ↓ | 下一题 |
+| 背题模式 | ← / → | 上一题 / 下一题 |
+| 背题模式 | 1–9 | 选择对应选项 |
+| 背题模式的顺序题序 | Enter | 打开题号、关键词搜索 |
 
-- **开源组件**: Next.js, React, Tailwind CSS, Radix UI, Lucide Icons
+题序菜单、输入框和弹窗中的按键保留原用途。
+
+### 进度与离线使用
+
+- 作答进度、错题和收藏保存在当前浏览器的本地存储中，无需注册账号。
+- 继续练习时请使用同一浏览器和同一访问地址；`localhost` 与 `127.0.0.1` 的存储相互独立。
+- 清除网站数据或使用无痕模式可能导致记录丢失。
+- 支持 PWA，可离线访问已缓存的页面和资源；未缓存的题目或图片仍需联网加载。
+- 更新后若出现“发现新版本”，点击“立即更新”加载新的页面与资源。
+
+## AI 解析与修订记录
+
+原始 CSV 题库提供题目和答案。网站使用的 AlliotTech 数据副本另附 AI 生成的解析与助记，构建时合并，不需要使用者配置 AI API Key。
+
+本 Fork 已逐条初审 A 类全部 683 道解析，修订 39 题，并同步更正其中 13 条助记；另有 9 题记录为待专项核实。修订仅涉及 A 类解析和助记，题干、选项、标准答案及 B/C/full 数据保留原样。对发现的题面或答案疑点，在解析和清单中明确说明。
+
+- [修改前后对照、理由和依据（下载 HTML 后可用浏览器打开）](docs/reviews/a-explanation-review.html)
+- [全部 683 题的检查索引及待核实项](docs/reviews/a-explanation-review-index.json)
+- [构建时应用的解析修订记录](data/a-explanation-corrections.json)
+
+AI 解析仍可能存在错误，本轮初审不代表全部内容已经通过专业认证。考试内容以官方题库和相关规定为准。
+
+## 开发与维护
+
+日常使用不需要运行本节命令。
+
+```bash
+# 本地开发（需要 public/questions/ 中已有题库数据）
+npm run dev
+
+# 静态检查与类型检查
+npm run lint
+npx tsc --noEmit
+
+# 答题判分、进度恢复与收藏逻辑测试
+node --experimental-strip-types --test tests/learning-session.test.mjs
+
+# 解析修订范围与上游变更保护测试
+node --test tests/explanation-corrections.test.mjs
+```
+
+生产构建使用 Webpack 生成 PWA service worker，开发模式使用 Turbopack。解析修订按 A 类题目的 MC 编号应用，并核对原题干、原解析和原助记；若上游内容改变，构建会提示重新复核，避免旧修订覆盖新内容。
+
+本仓库也保留 pnpm 锁文件；使用 pnpm 时以 `pnpm install --frozen-lockfile` 安装依赖，其余命令对应替换为 `pnpm dev`、`pnpm build`、`pnpm start` 等即可。
+
+### 依赖安全记录
+
+2026-12-02 已升级 Next.js 与相关兼容依赖。当次生产运行依赖审计为 0 项已知漏洞，完整依赖审计仍有 5 项中危告警，来自 PWA 构建链中的 glob/minimatch；未强制替换为不兼容的大版本。审计结果会随漏洞数据库更新，以实际运行结果为准：
+
+```bash
+npm audit --omit=dev
+npm audit
+```
+
+## 项目来源与致谢
+
+- 原项目：[AlliotTech/ham-exam-web](https://github.com/AlliotTech/ham-exam-web)。本项目在其基础上优化，感谢原作者提供的应用、题库集成及相关功能。
+- 原始题库整理：[xiedada05/crac-amateur-radio-exam-questions-2025-csv](https://github.com/xiedada05/crac-amateur-radio-exam-questions-2025-csv)。
+- 含 AI 解析的数据副本：[AlliotTech/crac-amateur-radio-exam-questions-2025-csv](https://github.com/AlliotTech/crac-amateur-radio-exam-questions-2025-csv)。
+- 技术栈：Next.js、React、TypeScript、Tailwind CSS、Radix UI、Zustand、Lucide Icons、next-pwa。
