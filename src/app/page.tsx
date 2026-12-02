@@ -113,7 +113,7 @@ export default function Home() {
             </Button>
             <Bubble open={warnOpen} onOpenChange={setWarnOpen}>{warnText}</Bubble>
           </div>
-          <p className="text-sm text-muted-foreground">练习快捷键：选好答案后按 Enter 提交，按 ↓ 进入下一题。</p>
+          <p className="text-sm text-muted-foreground">练习快捷键：选好答案后按 Enter 提交，按 ↑ 返回上一题，按 ↓ 进入下一题。</p>
         </CardContent>
       </Card>
     </main>

@@ -8,12 +8,10 @@ import type { QuestionVersionId } from "@/types/question-bank";
 import type { QuestionItem } from "@/types/question";
 import { QuestionCard } from "@/components/exam/question-card";
 import { Button } from "@/components/ui/button";
-import { Search, Settings } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { BottomBar } from "@/components/exam/bottom-bar";
 import { useNoSiteFooter } from "@/hooks/useNoSiteFooter";
 import { useQuestionShortcuts } from "@/hooks/useQuestionShortcuts";
-import { QuestionProgressHeader } from "@/components/common/question-progress-header";
 import { PracticeResumeDialog } from "@/components/practice/PracticeResumeDialog";
 import { PracticeSettingsDialog } from "@/components/practice/PracticeSettingsDialog";
 import { PracticeSearchDialog } from "@/components/practice/PracticeSearchDialog";
@@ -112,7 +110,6 @@ function PracticeClient() {
 
   const currentQuestion = questions[currentIndex];
   const selectedAnswers = currentQuestion ? answers.get(getKeyByStrategy(currentQuestion, currentIndex)) || [] : [];
-  const percent = questions.length ? Math.round(((currentIndex + 1) / questions.length) * 100) : 0;
 
   function handleSetOrder(nextOrder: "sequential" | "random") {
     setOrder(nextOrder);
@@ -252,6 +249,7 @@ function PracticeClient() {
   }
 
   useQuestionShortcuts({
+    enableVerticalNavigation: !isLoading && !resumeOpen && !searchOpen && !settingsOpen,
     onPrev: prevQuestion,
     onNext: nextQuestion,
     onSelectDigit: (n, detail) => {
@@ -298,9 +296,11 @@ function PracticeClient() {
   if (!questions.length) return <div className="p-6">题库暂不可用或为空</div>;
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-4xl space-y-4 pb-24 sm:pb-20">
-      <h1 className="text-xl font-bold">背题模式 · {bankParam} 类</h1>
-      <Link href="/" className="text-sm underline">返回首页</Link>
+    <div className="container mx-auto px-4 py-3 max-w-4xl space-y-3 pb-24 sm:pb-20">
+      <header>
+        <Link href="/" className="block text-sm underline">返回首页</Link>
+        <h1 className="mt-2 text-xl font-bold">背题模式 · {bankParam} 类</h1>
+      </header>
       <PracticeResumeDialog
         open={resumeOpen}
         onOpenChange={setResumeOpen}
@@ -308,33 +308,6 @@ function PracticeClient() {
         setNoPromptThisBank={setNoPromptThisBank}
         onRestart={handleRestart}
         onResume={handleResume}
-      />
-      <QuestionProgressHeader
-        percent={percent}
-        right={
-          <>
-            {order === "sequential" ? (
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label="搜索"
-                title="搜索"
-                onClick={() => setSearchOpen(true)}
-              >
-                <Search className="h-4 w-4" />
-              </Button>
-            ) : null}
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="设置"
-              title="设置"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings className="h-4 w-4" />
-            </Button>
-          </>
-        }
       />
       <PracticeSettingsDialog
         open={settingsOpen}
@@ -379,6 +352,8 @@ function PracticeClient() {
         left={
           <Button
             onClick={prevQuestion}
+            aria-keyshortcuts="ArrowUp ArrowLeft"
+            title="↑ 上一题"
             disabled={currentIndex === 0}
             variant="secondary"
             className="active:scale-[0.98] transition-transform"
@@ -389,6 +364,8 @@ function PracticeClient() {
         right={
           <Button
             onClick={nextQuestion}
+            aria-keyshortcuts="ArrowDown ArrowRight"
+            title="↓ 下一题"
             disabled={currentIndex === questions.length - 1}
             className="active:scale-[0.98] transition-transform"
           >
@@ -400,6 +377,8 @@ function PracticeClient() {
             <Button
               className="w-full active:scale-[0.98] transition-transform"
               onClick={prevQuestion}
+              aria-keyshortcuts="ArrowUp ArrowLeft"
+              title="↑ 上一题"
               disabled={currentIndex === 0}
               variant="secondary"
             >
@@ -408,6 +387,8 @@ function PracticeClient() {
             <Button
               className="w-full active:scale-[0.98] transition-transform"
               onClick={nextQuestion}
+              aria-keyshortcuts="ArrowDown ArrowRight"
+              title="↓ 下一题"
               disabled={currentIndex === questions.length - 1}
             >
               下一题

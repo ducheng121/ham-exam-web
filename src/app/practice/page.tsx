@@ -59,7 +59,7 @@ function PracticeClient() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (event.key !== "Enter" && event.key !== "ArrowDown") return;
+      if (event.key !== "Enter" && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest('select, textarea, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="listbox"], [role="menu"]')) return;
@@ -67,7 +67,7 @@ function PracticeClient() {
       const page = document.querySelector('[data-practice-page]');
       if (!page) return;
       if (event.key === "Enter" && target?.closest('button, a') && !target.closest('[data-submit-answer]')) return;
-      const button = page.querySelector<HTMLButtonElement>(event.key === "Enter" ? '[data-submit-answer]' : '[data-next-question]');
+      const button = page.querySelector<HTMLButtonElement>(event.key === "Enter" ? '[data-submit-answer]' : event.key === "ArrowUp" ? '[data-prev-question]' : '[data-next-question]');
       event.preventDefault();
       if (button && !button.disabled) button.click();
     }
@@ -214,7 +214,7 @@ function PracticeClient() {
         </div>}
       </section>
       <nav className="flex flex-wrap justify-between gap-3" aria-label="题目导航">
-        <Button variant="secondary" disabled={session.index === 0} onClick={() => update({ ...session, index: session.index - 1 })}>上一题</Button>
+        <Button data-prev-question aria-keyshortcuts="ArrowUp" title="↑ 上一题" variant="secondary" disabled={session.index === 0} onClick={() => update({ ...session, index: session.index - 1 })}>上一题</Button>
         <Button variant="outline" onClick={() => { if (window.confirm("重新开始将覆盖本轮进度，继续吗？")) update(createSession(questions, session.order)); }}>重新开始</Button>
         <Button data-next-question aria-keyshortcuts="ArrowDown" title="↓ 下一题" disabled={session.index === session.ids.length - 1} onClick={() => update({ ...session, index: session.index + 1 })}>下一题</Button>
       </nav>

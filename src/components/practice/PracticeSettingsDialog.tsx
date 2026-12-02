@@ -80,7 +80,7 @@ export function PracticeSettingsDialog({
             <div className="text-muted-foreground">快捷键</div>
             <div className="flex items-center justify-between">
               <span>上一题 / 下一题</span>
-              <code className="px-2 py-0.5 rounded border bg-muted">← / →</code>
+              <code className="px-2 py-0.5 rounded border bg-muted">↑ / ↓（也支持 ← / →）</code>
             </div>
             <div className="flex items-center justify-between">
               <span>选择 / 切换选项（单选/多选）</span>
