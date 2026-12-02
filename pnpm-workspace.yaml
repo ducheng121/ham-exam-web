@@ -6,3 +6,4 @@ overrides:
   workbox-core: 7.4.1
   workbox-webpack-plugin: 7.4.1
   workbox-window: 7.4.1
+  serialize-javascript: 7.1.4
