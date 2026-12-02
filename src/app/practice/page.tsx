@@ -1,433 +1,117 @@
 "use client";
 
-import * as React from "react";
-import { Suspense, useEffect, useState, useRef, useDeferredValue, useMemo } from "react";
+import Link from "next/link";
+import { PreviewableImage } from "@/components/common/PreviewableImage";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { loadQuestionsWithVersion, type QuestionBank } from "@/lib/load-questions";
 import type { QuestionVersionId } from "@/types/question-bank";
 import type { QuestionItem } from "@/types/question";
-import { QuestionCard } from "@/components/exam/question-card";
 import { Button } from "@/components/ui/button";
-import { Search, Settings } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { BottomBar } from "@/components/exam/bottom-bar";
-import { useNoSiteFooter } from "@/hooks/useNoSiteFooter";
-import { useQuestionShortcuts } from "@/hooks/useQuestionShortcuts";
-import { QuestionProgressHeader } from "@/components/common/question-progress-header";
-import { PracticeResumeDialog } from "@/components/practice/PracticeResumeDialog";
-import { PracticeSettingsDialog } from "@/components/practice/PracticeSettingsDialog";
-import { PracticeSearchDialog } from "@/components/practice/PracticeSearchDialog";
-import { MessageDialog } from "@/components/common/MessageDialog";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
-import {
-  clearSavedStateWithVersion,
-  loadLastMode,
-  loadNoResumeWithVersion,
-  loadSavedStateWithVersion,
-  normalizeJ,
-  saveLastMode,
-  saveNoResumeWithVersion,
-  saveState,
-  shouldResume,
-  type SavedState,
-} from "@/lib/practice-storage";
-import { usePracticeStore, type AnswersMap } from "@/store/practice";
-
-const getKeyByStrategy = (q: QuestionItem | undefined, pos: number) => {
-  if (!q) return `pos:${pos}`;
-  return (q.id || q.codes?.J || `pos:${pos}`).toString();
-};
+import { createSession, isCorrect, questionId, restoreSession, sessionKey, type LearningSession, type Order } from "@/lib/learning-session";
 
 function PracticeClient() {
-  useNoSiteFooter();
-  // Component-level UI state
-  const [jumpInput, setJumpInput] = useState("");
-  const [resumeOpen, setResumeOpen] = useState(false);
-  const [pendingResume, setPendingResume] = useState<null | SavedState>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [noPromptThisBank, setNoPromptThisBank] = useState(false);
-  const autoHelpShownRef = useRef(false);
-  const [errorOpen, setErrorOpen] = useState(false);
-  const [errorText, setErrorText] = useState<string>("");
-
   const search = useSearchParams();
-  const versionParam = search.get("version") as QuestionVersionId | null;
-  const bankParam = (search.get("bank") as QuestionBank | null) ?? "A";
+  const bank = (["A", "B", "C"].includes(search.get("bank") || "") ? search.get("bank") : "A") as QuestionBank;
+  const version = search.get("version") || "default";
+  const entry = "practice" as const;
+  const key = sessionKey(version, bank, entry);
+  const [questions, setQuestions] = useState<QuestionItem[]>([]);
+  const [session, setSession] = useState<LearningSession | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loadedKey, setLoadedKey] = useState("");
 
-  const {
-    allQuestions,
-    questions,
-    currentIndex,
-    answers,
-    order,
-    showAnswer,
-    showExplanation,
-    isLoading,
-    loadBank,
-    setOrder,
-    nextQuestion,
-    prevQuestion,
-    jumpToQuestion,
-    answer,
-    toggleShowAnswer,
-    toggleShowExplanation,
-    reset,
-    applySavedState,
-  } = usePracticeStore();
-
-  // Load questions for the bank
   useEffect(() => {
     let cancelled = false;
-    const loadQuestions = async () => {
-      const version = versionParam || undefined;
-      try {
-        const qs = await loadQuestionsWithVersion(version, bankParam, { strict: true });
-        if (cancelled) return;
-        const noResume = !!loadNoResumeWithVersion(bankParam, version);
-        const lastMode = loadLastMode() ?? "sequential";
-        const saved = loadSavedStateWithVersion(bankParam, version);
-        const resume = !noResume && lastMode === "sequential" && saved &&
-          saved.total === qs.length && saved.order === "sequential" && shouldResume(saved)
-          ? saved : null;
-        loadBank(bankParam, qs);
-        if (lastMode === "random") setOrder(lastMode);
-        setNoPromptThisBank(noResume);
-        setPendingResume(resume);
-        setResumeOpen(!!resume);
-      } catch {
-        if (cancelled) return;
-        setErrorText(`题库 ${bankParam} 暂不可用`);
-        setErrorOpen(true);
-      }
-    };
+    loadQuestionsWithVersion(version === "default" ? undefined : version as QuestionVersionId, bank, { strict: true }).then(qs => {
+      if (cancelled) return;
+      let saved: LearningSession | null = null;
+      try { saved = restoreSession(localStorage.getItem(key), qs); }
+      catch { setNotice("浏览器无法读取进度，请允许本地存储。"); }
+      setQuestions(qs);
+      setSession(saved || createSession(qs));
+      setLoadedKey(key);
+      setError("");
+    }).catch(() => { if (!cancelled) setError("题库加载失败，请刷新重试。"); });
+    return () => { cancelled = true; };
+  }, [key, version, bank]);
 
-    loadQuestions();
-
-    return () => {
-      cancelled = true;
-      reset();
-    };
-  }, [versionParam, bankParam, loadBank, reset, setOrder]);
-
-  const currentQuestion = questions[currentIndex];
-  const selectedAnswers = currentQuestion ? answers.get(getKeyByStrategy(currentQuestion, currentIndex)) || [] : [];
-  const percent = questions.length ? Math.round(((currentIndex + 1) / questions.length) * 100) : 0;
-
-  function handleSetOrder(nextOrder: "sequential" | "random") {
-    setOrder(nextOrder);
-    saveLastMode(nextOrder);
-    // Prompt for resume if switching to sequential and a valid save exists
-    if (nextOrder === "sequential") {
-      const saved = loadSavedStateWithVersion(bankParam, versionParam || undefined);
-      if (saved && saved.order === "sequential" && saved.total === allQuestions.length && !loadNoResumeWithVersion(bankParam, versionParam || undefined) && shouldResume(saved)) {
-        setPendingResume(saved);
-        setResumeOpen(true);
-      }
-    }
+  function update(next: LearningSession) {
+    setSession(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); }
+    catch { setNotice("进度保存失败，请检查浏览器存储空间。当前仍可继续答题。"); }
   }
 
-  function handleSetCurrentAnswer(newAnswer: string[]) {
-    if (!currentQuestion) return;
-    const key = getKeyByStrategy(currentQuestion, currentIndex);
-    answer(key, newAnswer);
+  const byId = useMemo(() => new Map(questions.map(q => [questionId(q), q])), [questions]);
+  if (error) return <main className="p-6"><p role="alert">{error}</p><Link href="/">返回首页</Link></main>;
+  if (!session || loadedKey !== key) return <main className="p-6">加载题库中…</main>;
+  const id = session.ids[session.index];
+  const question = byId.get(id);
+  if (!question) return <main className="p-6">暂无题目。<Link href="/">返回首页</Link></main>;
+  const attempt = session.attempts[id] || { selected: [], submitted: false };
+  const optionOrder = session.optionOrders[id];
+  const label = (original: string) => String.fromCharCode(65 + optionOrder.indexOf(original));
+  const correct = isCorrect(attempt.selected, question.answer_keys);
+  const answered = Object.values(session.attempts).filter(a => a.submitted).length;
+  function changeOrder(order: Order) {
+    if (order === session!.order) return;
+    if (window.confirm("切换题序将开始一轮新练习，覆盖本轮进度。继续吗？")) update(createSession(questions, order));
   }
-
-  // Persist progress (sequential mode only)
-  useEffect(() => {
-    if (isLoading || order !== "sequential") return;
-
-    const answersByPosition: (string[] | null)[] = [];
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      const key = getKeyByStrategy(q, i);
-      const ans = answers.get(key);
-      answersByPosition.push(ans && ans.length > 0 ? [...ans] : null);
-    }
-
-    if (currentIndex === 0 && answersByPosition.filter(Boolean).length === 0) return;
-
-    // Build order indices relative to original question set; if any missing, skip saving to avoid misalignm
-    const orderIndices = questions.map((q) => allQuestions.indexOf(q));
-    if (orderIndices.some((i) => i < 0)) return;
-
-    const payload: SavedState = {
-      version: 2,
-      bank: bankParam,
-      versionId: versionParam || undefined,
-      timestamp: Date.now(),
-      index: currentIndex,
-      order,
-      showAnswer,
-      showExplanation,
-      orderIndices,
-      answersByPosition,
-      total: allQuestions.length,
-    };
-    saveState(payload);
-  }, [versionParam, allQuestions, questions, currentIndex, answers, order, showAnswer, showExplanation, bankParam, isLoading]);
-
-  // Search functionality
-  const deferredJump = useDeferredValue(jumpInput);
-  const jumpQueryUpper = useMemo(() => {
-    if (order !== "sequential") return "";
-    return deferredJump.trim().toUpperCase();
-  }, [order, deferredJump]);
-
-  const computedMatches = useMemo(() => {
-    if (!jumpQueryUpper) return [] as { pos: number; j: string; text: string }[];
-    const results: { pos: number; j: string; text: string }[] = [];
-    for (let i = 0; i < questions.length; i++) {
-      const item = questions[i];
-      const jraw = (item.codes?.J || "").toUpperCase();
-      const jParts = jraw ? jraw.split(",").map((s: string) => s.trim()) : [];
-      const byJ = jParts.some((p: string) => p.includes(jumpQueryUpper));
-      const byText = item.question.toUpperCase().includes(jumpQueryUpper);
-      if (byJ || byText) {
-        results.push({ pos: i, j: jParts[0] || "-", text: item.question });
-      }
-      if (results.length > 50) break;
-    }
-    return results;
-  }, [jumpQueryUpper, questions]);
-
-  const jumpLoading = useMemo(() => {
-    if (order !== "sequential") return false;
-    const raw = jumpInput.trim();
-    return raw ? deferredJump.trim() !== raw : false;
-  }, [order, jumpInput, deferredJump]);
-
-  function handleJump() {
-    if (order !== "sequential") return;
-    const raw = normalizeJ(jumpInput);
-    if (!raw) return;
-    let pos = questions.findIndex((q) => {
-      const j = (q.codes?.J || "").toUpperCase();
-      if (!j) return false;
-      if (j === raw || j.split(",").map((s: string) => s.trim()).includes(raw)) return true;
-      return false;
-    });
-    if (pos < 0) pos = questions.findIndex((q) => (q.codes?.J || "").toUpperCase().includes(raw));
-    if (pos < 0) pos = questions.findIndex((q) => q.question.toUpperCase().includes(jumpInput.trim().toUpperCase()));
-    
-    if (pos >= 0) {
-      jumpToQuestion(pos);
-    } else {
-      alert(`未找到题号：${raw}`);
-    }
+  function select(option: string) {
+    if (attempt.submitted) return;
+    const selected = question!.type === "multiple"
+      ? attempt.selected.includes(option) ? attempt.selected.filter(k => k !== option) : [...attempt.selected, option]
+      : [option];
+    update({ ...session!, attempts: { ...session!.attempts, [id]: { selected, submitted: false } } });
   }
-
-  function handleResume() {
-    if (!pendingResume) return;
-    const { orderIndices, answersByPosition, index: savedIndex, showAnswer: savedShowAnswer } = pendingResume;
-    
-    const reconstructed = orderIndices.map((origIdx) => allQuestions[origIdx]).filter(Boolean) as QuestionItem[];
-    const restoredAnswers: AnswersMap = new Map();
-    reconstructed.forEach((q, pos) => {
-      const key = getKeyByStrategy(q, pos);
-      const val = answersByPosition[pos];
-      if (val && val.length) restoredAnswers.set(key, val);
-    });
-
-    applySavedState({
-      order: 'sequential',
-      questions: reconstructed,
-      answers: restoredAnswers,
-      currentIndex: Math.min(Math.max(savedIndex, 0), reconstructed.length - 1),
-      showAnswer: savedShowAnswer,
-      showExplanation: pendingResume.showExplanation ?? true,
-    });
-
-    if (noPromptThisBank) saveNoResumeWithVersion(bankParam, true, versionParam || undefined);
-    setResumeOpen(false);
-    setPendingResume(null);
+  function submit() {
+    if (!attempt.selected.length || attempt.submitted) return;
+    update({ ...session!, attempts: { ...session!.attempts, [id]: { ...attempt, submitted: true } } });
   }
-
-  function handleRestart() {
-    clearSavedStateWithVersion(bankParam, versionParam || undefined);
-    setOrder(order); // re-apply current order to reset questions
-    if (noPromptThisBank) saveNoResumeWithVersion(bankParam, true, versionParam || undefined);
-    setResumeOpen(false);
-    setPendingResume(null);
-  }
-
-  useQuestionShortcuts({
-    onPrev: prevQuestion,
-    onNext: nextQuestion,
-    onSelectDigit: (n, detail) => {
-      const opt = currentQuestion?.options?.[n - 1];
-      if (!opt) return;
-      if (currentQuestion?.type === "multiple") {
-        const isStrict = detail?.shiftKey === true || detail?.metaKey === true;
-        if (isStrict) {
-          handleSetCurrentAnswer([opt.key]);
-        } else {
-          const newSelection = new Set(selectedAnswers);
-          if (newSelection.has(opt.key)) newSelection.delete(opt.key);
-          else newSelection.add(opt.key);
-          handleSetCurrentAnswer(Array.from(newSelection));
-        }
-      } else {
-        handleSetCurrentAnswer([opt.key]);
-      }
-    },
-    enableEnterSearch: order === "sequential",
-    onEnterSearch: () => setSearchOpen(true),
-  });
-
-  useEffect(() => {
-    if (autoHelpShownRef.current || typeof window === "undefined") return;
-    const seen = window.localStorage.getItem("ui:shortcutsHelpSeen:practice") === "1";
-    if (seen) {
-      autoHelpShownRef.current = true;
-      return;
-    }
-    if (!resumeOpen && !isLoading) {
-      autoHelpShownRef.current = true;
-      const timer = setTimeout(() => {
-        setSettingsOpen(true);
-        try {
-          window.localStorage.setItem("ui:shortcutsHelpSeen:practice", "1");
-        } catch {}
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [isLoading, resumeOpen]);
-
-  if (isLoading) return <div className="p-6">加载题库中...</div>;
-  if (!questions.length) return <div className="p-6">题库暂不可用或为空</div>;
-
   return (
-    <div className="container mx-auto px-4 py-6 max-w-4xl space-y-4 pb-24 sm:pb-20">
-      <PracticeResumeDialog
-        open={resumeOpen}
-        onOpenChange={setResumeOpen}
-        noPromptThisBank={noPromptThisBank}
-        setNoPromptThisBank={setNoPromptThisBank}
-        onRestart={handleRestart}
-        onResume={handleResume}
-      />
-      <QuestionProgressHeader
-        percent={percent}
-        right={
-          <>
-            {order === "sequential" ? (
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label="搜索"
-                title="搜索"
-                onClick={() => setSearchOpen(true)}
-              >
-                <Search className="h-4 w-4" />
-              </Button>
-            ) : null}
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="设置"
-              title="设置"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings className="h-4 w-4" />
-            </Button>
-          </>
-        }
-      />
-      <PracticeSettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        order={order}
-        onChangeOrder={handleSetOrder}
-        showAnswer={showAnswer}
-        onChangeShowAnswer={toggleShowAnswer}
-        showExplanation={showExplanation}
-        onChangeShowExplanation={toggleShowExplanation}
-      />
-      <PracticeSearchDialog
-        open={order === "sequential" && searchOpen}
-        onOpenChange={setSearchOpen}
-        jumpInput={jumpInput}
-        setJumpInput={setJumpInput}
-        computedMatches={computedMatches}
-        jumpLoading={jumpLoading}
-        onPick={jumpToQuestion}
-        onJump={handleJump}
-      />
-
-      <QuestionCard
-        index={currentIndex}
-        total={questions.length}
-        question={currentQuestion}
-        selected={selectedAnswers}
-        onChange={handleSetCurrentAnswer}
-        showImmediateAnswer={showAnswer}
-      />
-
-      {showExplanation ? (
-        <ExplanationCard question={currentQuestion} />
-      ) : null}
-
-      <BottomBar
-        statsNode={
-            <>
-                题库：{bankParam} 类｜模式：{order === 'sequential' ? '顺序练习' : '随机练习'}｜进度：{currentIndex + 1} / {questions.length}
-            </>
-        }
-        left={
-          <Button
-            onClick={prevQuestion}
-            disabled={currentIndex === 0}
-            variant="secondary"
-            className="active:scale-[0.98] transition-transform"
-          >
-            上一题
-          </Button>
-        }
-        right={
-          <Button
-            onClick={nextQuestion}
-            disabled={currentIndex === questions.length - 1}
-            className="active:scale-[0.98] transition-transform"
-          >
-            下一题
-          </Button>
-        }
-        mobileTop={
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              className="w-full active:scale-[0.98] transition-transform"
-              onClick={prevQuestion}
-              disabled={currentIndex === 0}
-              variant="secondary"
-            >
-              上一题
-            </Button>
-            <Button
-              className="w-full active:scale-[0.98] transition-transform"
-              onClick={nextQuestion}
-              disabled={currentIndex === questions.length - 1}
-            >
-              下一题
-            </Button>
-          </div>
-        }
-      />
-
-      <MessageDialog
-        open={errorOpen}
-        onOpenChange={setErrorOpen}
-        title="加载失败"
-        description={errorText}
-        confirmText="知道了"
-      />
-    </div>
+    <main className="container mx-auto max-w-4xl space-y-5 px-4 py-6 pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><Link href="/" className="text-sm underline">返回首页</Link><h1 className="mt-2 text-xl font-bold">练习模式 · {bank} 类</h1></div>
+        <label className="flex items-center gap-2 text-sm">题目顺序<select aria-label="题目顺序" className="rounded-md border bg-background p-2" value={session.order} onChange={e => changeOrder(e.target.value as Order)}><option value="random">随机</option><option value="sequential">顺序</option></select></label>
+      </header>
+      {notice && <p role="alert" className="text-sm text-amber-700">{notice}</p>}
+      <div className="text-sm text-muted-foreground">第 {session.index + 1} / {session.ids.length} 题 · 已提交 {answered} 题 · 进度自动保存</div>
+      <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3"><span className="rounded bg-muted px-2 py-1 text-sm">{question.type === "multiple" ? "多选题 · 需全部选对" : "单选题"}</span><span className="text-sm text-muted-foreground">{question.codes.J}</span></div>
+        <h2 className="whitespace-pre-line text-lg font-medium leading-8">{question.question}</h2>
+        {question.imageUrl && <PreviewableImage src={question.imageUrl} alt="题目附图" />}
+        <fieldset className="space-y-3"><legend className="sr-only">请选择答案</legend>{optionOrder.map(original => {
+          const option = question.options.find(o => o.key === original)!;
+          const right = attempt.submitted && question.answer_keys.includes(original);
+          const wrong = attempt.submitted && attempt.selected.includes(original) && !right;
+          return <label key={original} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${right ? "border-green-600 bg-green-50 text-green-950" : wrong ? "border-red-600 bg-red-50 text-red-950" : attempt.selected.includes(original) ? "border-primary bg-muted" : ""}`}>
+            <input className="mt-1" type={question.type === "multiple" ? "checkbox" : "radio"} name={`answer-${id}`} checked={attempt.selected.includes(original)} disabled={attempt.submitted} onChange={() => select(original)} />
+            <span className="whitespace-pre-line leading-6"><strong>{label(original)}.</strong> {option.text}{right && <span className="ml-2 text-sm">✓ 正确选项</span>}{wrong && <span className="ml-2 text-sm">✗ 误选</span>}</span>
+          </label>;
+        })}</fieldset>
+        {!attempt.submitted ? <Button onClick={submit} disabled={!attempt.selected.length}>提交答案</Button> : <div role="status" className="space-y-3">
+          <p className={`font-semibold ${correct ? "text-green-700" : "text-red-700"}`}>{correct ? "回答正确" : "回答错误"} · 正确答案：{question.answer_keys.map(label).sort().join("、")}</p>
+          <p className="text-sm">你的答案：{attempt.selected.map(label).sort().join("、")}</p>
+          <Button variant="outline" onClick={() => update({ ...session, attempts: { ...session.attempts, [id]: { selected: [], submitted: false } } })}>重新作答</Button>
+        </div>}
+      </section>
+      {attempt.submitted && <section className="space-y-2">
+        <ExplanationCard question={question} />
+        {!question.explanation && !question.mnemonic && <p className="rounded-lg border p-4">本题暂未提供解析。</p>}
+        <p className="text-xs text-muted-foreground">AI 解析供参考。解析中的字母沿用原题编号：{optionOrder.map(k => `原题 ${k} → 本题 ${label(k)}`).join("；")}。</p>
+      </section>}
+      {answered === session.ids.length && <p role="status" className="rounded-lg bg-muted p-4">本轮已全部完成，可返回查看答案或重新开始。</p>}
+      <nav className="flex flex-wrap justify-between gap-3" aria-label="题目导航">
+        <Button variant="secondary" disabled={session.index === 0} onClick={() => update({ ...session, index: session.index - 1 })}>上一题</Button>
+        <Button variant="outline" onClick={() => { if (window.confirm("重新开始将覆盖本轮进度，继续吗？")) update(createSession(questions, session.order)); }}>重新开始</Button>
+        <Button disabled={session.index === session.ids.length - 1} onClick={() => update({ ...session, index: session.index + 1 })}>下一题</Button>
+      </nav>
+    </main>
   );
 }
 
 export default function PracticePage() {
-  return (
-    <Suspense fallback={<div className="p-6">加载中...</div>}>
-      <PracticeClient />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="p-6">加载中…</div>}><PracticeClient /></Suspense>;
 }

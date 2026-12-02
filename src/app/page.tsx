@@ -68,7 +68,7 @@ export default function Home() {
           />
 
 
-          <div className="flex gap-3 relative">
+          <div className="flex flex-wrap gap-3 relative">
             <Button
               asChild
               disabled={checking || !versionId}
@@ -87,6 +87,9 @@ export default function Home() {
             >
               <Link href={{ pathname: "/practice", query: { version: versionId, bank } }}>开始练习</Link>
             </Button>
+            <Button asChild variant="outline" disabled={checking || !versionId} onClick={(e) => {
+              if (!isAvailable || !versionId) { e.preventDefault(); showWarn(`题库 ${bank} 暂不可用`); }
+            }}><Link href={{ pathname: "/memorize", query: { version: versionId, bank } }}>背题模式</Link></Button>
             <Button
               asChild
               variant="secondary"
