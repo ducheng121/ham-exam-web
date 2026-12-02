@@ -6,6 +6,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { createExplanationCorrections } from "./explanation-corrections.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -149,6 +150,10 @@ async function build() {
     console.log("No ai_explanations.json in dataset, building without AI explanations.");
   }
 
+  const explanationCorrections = createExplanationCorrections(JSON.parse(
+    await fs.readFile(path.join(projectRoot, "data/a-explanation-corrections.json"), "utf8")
+  ));
+
   // Load image map
   const imagesCsv = await readTextLocalOrRemote("images.csv");
   const imgRows = parseCsv(imagesCsv);
@@ -210,6 +215,7 @@ async function build() {
         ai?.explanation ||
         undefined;
       const mnemonic = ai?.mnemonic || undefined;
+      const reviewed = explanationCorrections.apply(bankKey, (r[idx["I"]] || "").trim(), q, { explanation, mnemonic });
       const imageRel = primaryJ ? mapJtoImage.get(primaryJ) : null; // e.g., images/0.jpg
       if (imageRel) {
         const base = path.basename(imageRel); // 0.jpg
@@ -228,8 +234,8 @@ async function build() {
         type,
         pages: undefined,
         imageUrl,
-        explanation,
-        mnemonic,
+        explanation: reviewed.explanation,
+        mnemonic: reviewed.mnemonic,
       });
     }
     const outName = bankKey === "full" ? "full.json" : `${bankKey}.json`;
@@ -239,6 +245,7 @@ async function build() {
 
   await Promise.all([processBank("A"), processBank("B"), processBank("C"), processBank("full")]);
 
+  console.log(`Applied ${explanationCorrections.assertAllApplied()} reviewed A-bank explanations.`);
   console.log("Dataset build complete.");
 }
 

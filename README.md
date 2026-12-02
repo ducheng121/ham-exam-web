@@ -87,6 +87,12 @@ node ./scripts/build-dataset.mjs
 
 验证核心答题及存档逻辑：`node --experimental-strip-types --test tests/learning-session.test.mjs`。
 
+## A 类解析修订
+
+已逐条初审 683 道 A 类解析，并对查明的问题做有限修订。修改前后、理由、依据及未解决的疑点见 [检查清单](docs/reviews/a-explanation-review.html)。这不代表所有原解析都已通过专业认证。
+
+修订源文件为 `data/a-explanation-corrections.json`，构建时仅应用于 A 类；题干、选项、标准答案及 B/C/full 数据不变。原题干或上游解析变化时，构建会要求重新复核，避免旧修订覆盖新内容。测试：`node --test tests/explanation-corrections.test.mjs`。
+
 ## 页面路由
 
 - `/` - 首页，选择题库和模式
