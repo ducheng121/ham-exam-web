@@ -87,12 +87,14 @@ export default function Home() {
             >
               <Link href={{ pathname: "/practice", query: { version: versionId, bank } }}>开始练习</Link>
             </Button>
+            <Button asChild variant="outline" disabled={checking || !versionId}><Link href={{ pathname: "/practice", query: { version: versionId, bank, entry: "mistakes" } }}>错题本</Link></Button>
+            <Button asChild variant="outline" disabled={checking || !versionId}><Link href={{ pathname: "/practice", query: { version: versionId, bank, entry: "favorites" } }}>收藏夹</Link></Button>
             <Button asChild variant="outline" disabled={checking || !versionId} onClick={(e) => {
               if (!isAvailable || !versionId) { e.preventDefault(); showWarn(`题库 ${bank} 暂不可用`); }
             }}><Link href={{ pathname: "/memorize", query: { version: versionId, bank } }}>背题模式</Link></Button>
             <Button
               asChild
-              variant="secondary"
+              variant="outline"
               disabled={checking || !versionId}
               onMouseEnter={() => {
                 if (!isAvailable || !versionId) return;
@@ -111,6 +113,7 @@ export default function Home() {
             </Button>
             <Bubble open={warnOpen} onOpenChange={setWarnOpen}>{warnText}</Bubble>
           </div>
+          <p className="text-sm text-muted-foreground">练习快捷键：选好答案后按 Enter 提交，按 ↓ 进入下一题。</p>
         </CardContent>
       </Card>
     </main>
